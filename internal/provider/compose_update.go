@@ -96,30 +96,30 @@ func patchCompose(ctx context.Context, client *phala.Client, cvmID string, req *
 
 // updateLaunchToken sets, rotates or generates the app's launch token before
 // the compose update and returns the requirements.launch_token_hash patch for
-// every CVM. clear reports that the token is removed, which happens after the
-// compose update drops the hash.
-func updateLaunchToken(ctx context.Context, client *phala.Client, appID string, plan *appResourceModel, state appResourceModel) (hash phala.Patch[string], clear bool, err error) {
+// every CVM. Removing the token only drops the hash from the compose; the app
+// keeps the tokens it has issued, so no API call is made.
+func updateLaunchToken(ctx context.Context, client *phala.Client, appID string, plan *appResourceModel, state appResourceModel) (hash phala.Patch[string], err error) {
 	var req *phala.SetAppLaunchTokenRequest
 	switch {
 	case plan.LaunchToken.IsNull():
 		if state.LaunchToken.IsNull() {
-			return hash, false, nil
+			return hash, nil
 		}
-		return phala.PatchNull[string](), true, nil
+		return phala.PatchNull[string](), nil
 	case plan.LaunchToken.IsUnknown():
 		// Unknown at apply time means Phala Cloud generates the token.
 	case plan.LaunchToken.Equal(state.LaunchToken):
-		return hash, false, nil
+		return hash, nil
 	default:
 		token := plan.LaunchToken.ValueString()
 		req = &phala.SetAppLaunchTokenRequest{LaunchToken: &token}
 	}
 	resp, err := client.SetAppLaunchToken(ctx, appIDWithoutPrefix(appID), req)
 	if err != nil {
-		return hash, false, err
+		return hash, err
 	}
 	plan.LaunchToken = types.StringValue(resp.LaunchToken)
-	return phala.PatchValue(resp.LaunchTokenHash), false, nil
+	return phala.PatchValue(resp.LaunchTokenHash), nil
 }
 
 // putAnnotations replaces the annotations of each CVM; a null map clears them.

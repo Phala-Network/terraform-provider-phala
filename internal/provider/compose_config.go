@@ -164,7 +164,7 @@ func composeConfigSchemaAttrs() map[string]schema.Attribute {
 				"its hash in `requirements.launch_token_hash`. Set it, or set `generate_launch_token = true` to have Phala Cloud " +
 				"generate one, which is stored here. Phala Cloud and the node operator can read the token, so it only protects " +
 				"against parties who know the public compose. Changing it rotates the token and updates every CVM's compose; " +
-				"removing it removes the hash and then the token.",
+				"removing it drops the hash from every CVM's compose, and the app keeps the tokens it has issued.",
 		},
 		"generate_launch_token": schema.BoolAttribute{
 			Optional: true,
