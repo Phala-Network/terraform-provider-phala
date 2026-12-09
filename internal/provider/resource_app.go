@@ -667,7 +667,7 @@ func (r *appResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		return
 	}
 
-	launchTokenHash, clearLaunchToken, err := updateLaunchToken(ctx, r.client, appID, &plan, state)
+	launchTokenHash, err := updateLaunchToken(ctx, r.client, appID, &plan, state)
 	if err != nil {
 		summary, detail := diagnosticWithoutInput("Failed to set app launch token", err)
 		resp.Diagnostics.AddError(summary, detail)
@@ -760,15 +760,6 @@ func (r *appResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		}
 		if err := putAnnotations(ctx, r.client, targets, plan.Annotations); err != nil {
 			summary, detail := diagnosticFromAPIError("Failed to update app annotations", err)
-			resp.Diagnostics.AddError(summary, detail)
-			return
-		}
-	}
-
-	// Each CVM's compose update drops the hash, so the token can go.
-	if clearLaunchToken {
-		if err := r.client.ClearAppLaunchToken(ctx, appIDWithoutPrefix(appID)); err != nil {
-			summary, detail := diagnosticFromAPIError("Failed to clear app launch token", err)
 			resp.Diagnostics.AddError(summary, detail)
 			return
 		}

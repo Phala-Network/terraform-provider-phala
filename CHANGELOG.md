@@ -4,6 +4,10 @@ All notable changes to `terraform-provider-phala` are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `phala_app`: removing `launch_token` no longer calls the removed clear-launch-token API, which failed the apply. The provider drops `requirements.launch_token_hash` from every CVM's compose; the app keeps the tokens it has issued.
+
 ## [0.3.1] - 2026-11-26
 
 ### Fixed

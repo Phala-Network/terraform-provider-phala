@@ -116,8 +116,6 @@ func (a *composeConfigAPI) handle(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/apps/test/launch-token":
 		token, _ := body["launch_token"].(string)
 		writeJSON(t, w, http.StatusOK, `{"launch_token":"`+token+`","launch_token_hash":"hash-of-`+token+`"}`)
-	case r.Method == http.MethodDelete && path == "/apps/test/launch-token":
-		w.WriteHeader(http.StatusNoContent)
 	case r.Method == http.MethodPatch && path == "/cvms/cvm123":
 		writeJSON(t, w, http.StatusAccepted, `{"status":"accepted","correlation_id":"c1"}`)
 	case r.Method == http.MethodPut && path == "/cvms/cvm123/annotations":
@@ -438,7 +436,7 @@ func TestAppResourceAnnotations(t *testing.T) {
 // TestAppResourceLaunchToken creates an app with a generated launch token,
 // rotates it to an explicit one and removes it. A rotation sets the token on
 // the app before the compose carries its hash; a removal drops the hash from
-// the compose before the token is cleared.
+// the compose and makes no call to the launch-token endpoint.
 func TestAppResourceLaunchToken(t *testing.T) {
 	api := newComposeConfigAPI(t)
 	h := newAppHarness(t, api.server.URL)
@@ -481,7 +479,7 @@ func TestAppResourceLaunchToken(t *testing.T) {
 
 	removed := h.apply(rotated, h.composeConfigApp(nil))
 	writes, bodies = api.take()
-	if !reflect.DeepEqual(writes, []string{"PATCH /cvms/cvm123", "DELETE /apps/test/launch-token"}) {
+	if !reflect.DeepEqual(writes, []string{"PATCH /cvms/cvm123"}) {
 		t.Fatalf("removal writes = %v", writes)
 	}
 	assertJSONEqual(t, "removal PATCH body", bodies["PATCH /cvms/cvm123"], `{"compose":{"requirements":{"launch_token_hash":null}}}`)
