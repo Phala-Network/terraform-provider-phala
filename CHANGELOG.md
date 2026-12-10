@@ -4,6 +4,10 @@ All notable changes to `terraform-provider-phala` are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Publish each version's reviewed `CHANGELOG.md` section as its GitHub release notes. Missing, duplicate, or empty sections now stop the release before builds or signing.
+
 ## [0.3.2] - 2026-12-09
 
 ### Fixed
@@ -19,11 +23,18 @@ All notable changes to `terraform-provider-phala` are documented in this file.
 ### Changed
 
 - Built against the Go SDK changes that send `kms` and `app_id` on provision, and decode the app instance create response in its real shape.
+- Adapt OS image updates to the Go SDK's accepted-update response.
 - Documented the `runtime_tmpfs` init script on `phala_app`. `init_scripts` only selects scripts Phala Cloud provides.
 
 ## [0.3.0] - 2026-11-25
 
-First stable release of the 0.3 line. It contains every change from 0.3.0-beta.1 through 0.3.0-beta.5 below, plus the following.
+First stable release of the 0.3 line. It includes all changes from 0.3.0-beta.1 through 0.3.0-beta.5, plus the changes listed here.
+
+### Upgrading from 0.2
+
+- Remove `phala_app.replicas`. For multiple CVMs, use named `phala_app_instance` resources; single-CVM apps do not need an instance resource. See the [migration example](https://github.com/Phala-Network/terraform-provider-phala/releases/tag/v0.3.0-beta.1).
+- Remove `ssh_authorized_keys` from app and preflight configuration; manage account SSH keys with `phala_ssh_key`. See the [SDK migration notes](https://github.com/Phala-Network/terraform-provider-phala/releases/tag/v0.3.0-beta.4).
+- Replace numeric `node_id` placement inputs with physical node names in `node`. Run a normal plan with refresh enabled to migrate existing app and instance state. See the [placement migration notes](https://github.com/Phala-Network/terraform-provider-phala/releases/tag/v0.3.0-beta.5).
 
 ### Added
 
@@ -35,7 +46,14 @@ First stable release of the 0.3 line. It contains every change from 0.3.0-beta.1
 
 ## [0.3.0-beta.5] - 2026-11-07
 
+### Breaking changes
+
+- Replace the numeric `node_id` placement input with `node`, a physical node name, on `phala_app`, `phala_app_instance`, and both forms of `phala_app_preflight`. Update configurations that set `node_id`; `phala_nodes.nodes[*].node` supplies the name to use. Omitting `node` allows automatic placement on creation. For existing apps and instances, removing it from configuration retains the stored placement; changing it requires replacement.
+- Existing `phala_app` and `phala_app_instance` state is upgraded without recreating the CVM when its placement can be verified. Refresh resolves the legacy teepod ID to a physical node name using the current CVM's node information. Run a normal plan with refresh enabled after upgrading. If the mapping is missing or ambiguous, planning stops rather than guessing a node.
+
 ### Added
+
+- Expose computed `compose_hash` and `app_env_encrypt_pubkey` outputs on `phala_app`, so dependent configuration can use the deployed compose hash and app environment encryption public key.
 
 - `phala_app` supports the newer app compose settings: `port_policy`, `swap_size`, `storage_discard`, `snapshotter`, `event_log_version`, `requirements` (`health_check`, `health_status_file`, `platforms`, `tdx_measure_acpi_tables`, `ephemeral_data_disk`, and create-only `gpu_policy`), `bash_script`, create-only `runner`, and `init_scripts` with `confirm_data_wipe` for updates that erase data on every boot. Compose changes are sent as one `PATCH /cvms/{id}` merge patch, so the provider no longer rebuilds the whole compose on update.
 
@@ -51,7 +69,17 @@ First stable release of the 0.3 line. It contains every change from 0.3.0-beta.1
 
 - `phala_app.env_update_scope = "bootstrap"` limits environment value updates to the parent-owned bootstrap CVM when instance resources manage per-slot environments. Omission retains the existing all-instance update behavior; compose revisions still roll out app-wide.
 
+### Changed
+
+- Use the one-time provision token to commit app creation when the API supplies one, while retaining the app ID and compose hash fallback for older backends.
+
 ### Fixed
+
+- Accept successful members-mode compose updates on CVMs that were already stopped. Those CVMs remain stopped; the provider waits for the update to finish instead of requiring them to become running. A CVM that was running and unexpectedly stops still causes an error.
+- Keep rejected launch-token values out of provider diagnostics when API validation errors echo the submitted input.
+- Allow adopted `phala_app_instance` bindings to be replaced when moving to another parent app or slot. Changing only the node of the same adopted slot remains rejected because adoption does not move the CVM.
+- Remove deleted apps and instances from Terraform state even when their legacy node placement has not yet been resolved, allowing Terraform to plan their recreation.
+- Resolve a managed app instance by slot name before deletion and prefer its current hashed CVM ID, falling back to the stored VM UUID when necessary.
 
 - Include request-pacing dependency checksums and preserve parallel-deployment documentation through regeneration, so standalone builds and CI pass without a local Go workspace.
 
@@ -103,7 +131,7 @@ Until now, downstream stacks like [dstack-TEE/service-mesh](https://github.com/D
 
 ## [0.3.0-beta.2] - 2026-05-19
 
-In-place updates work in members (MIG) mode for all the fields users actually edit. The release-blocking guardrail from 0.3.0-beta.1 is gone.
+App-level compose, environment, OS image, and resource updates now work in members (MIG) mode without replacing named CVMs. The release-blocking guardrail from 0.3.0-beta.1 is gone.
 
 ### Added
 
@@ -198,12 +226,8 @@ For genuinely stateless single-CVM apps, the migration is to just delete the `re
 
 ### Added
 
-- New `phala_app_preflight` resource and `phala_app_preflight` data source for computing Phala Cloud app preflight metadata, including `compose_hash`, without deploying an app.
+- Add the `phala_app_preflight` resource and data source to compute app provisioning metadata without deploying a CVM. Outputs include `compose_hash`, `app_id`, `app_env_encrypt_pubkey`, and KMS metadata. The resource stores the generated result in Terraform state; the data source computes it when read.
 - `phala_app.instances` now exposes per-instance app state so multi-replica apps can report individual CVM IDs, VM UUIDs, endpoints, regions, instance types, and statuses.
-
-### Changed
-
-- `phala_app.compose_hash` now refreshes from the same app definition used by preflight so deployed app state can be compared directly with preflight output.
 
 ## [0.2.0-beta.3] - 2026-05-03
 
@@ -213,24 +237,16 @@ For genuinely stateless single-CVM apps, the migration is to just delete the `re
 
 ## [0.2.0-beta.2] - 2026-03-13
 
-### Removed
-
-- **`phala_cvm` resource removed.** Use `phala_app` with `replicas = 1` instead. `phala_app` is now the sole lifecycle resource for managing CVMs on Phala Cloud.
-
 ### Changed
 
-- Stabilized data source IDs: `phala_account` uses fixed `"current"`, `phala_workspace` uses immutable workspace ID. Prevents state churn on profile changes.
-- Delete polling now respects `wait_timeout_seconds` instead of hardcoded 120s.
-- Unified replica patch semantics: OS image and compose settings updates now use consistent 409-fallthrough across replicas.
-- Improved error messages for public key decoding and delete timeout failures.
+- Run provider test and release workflows on the project's self-hosted runner.
+- Expand Terraform Registry documentation and examples for provider configuration, apps, CVM power, SSH keys, account information, workspaces, and images.
 
-### Fixed
-
-- API key no longer leaked in error response headers.
-- `encrypted_env` is now validated as valid hex before sending to API.
-- Typed API client logs a warning on initialization failure instead of silently degrading.
+There are no provider runtime or dependency changes from 0.2.0-beta.1.
 
 ## [0.2.0-beta.1] - 2026-03-08
+
+First standalone public release of the Phala Cloud Terraform provider, including app lifecycle management, CVM power controls, SSH keys, account and workspace information, and infrastructure discovery data sources.
 
 ### Added
 
@@ -242,7 +258,7 @@ For genuinely stateless single-CVM apps, the migration is to just delete the `re
 - New `phala_attestation` data source (read-only attestation fetch by `cvm_id`).
 - Release packaging script for cross-platform provider artifacts.
 - CI workflow for provider tests/build checks.
-- Manual GitHub release workflow for versioned artifacts.
+- Publish cross-platform provider artifacts, signed checksums, and the Terraform Registry manifest through a tag-triggered GitHub Actions release workflow.
 - Feature maturity and release process documentation.
 
 ### Changed
@@ -257,6 +273,24 @@ For genuinely stateless single-CVM apps, the migration is to just delete the `re
   - updates use compose provision/apply flow and trigger restart/redeploy
 - `storage_fs` (`zfs`/`ext4`) is now explicit and immutable (replacement required on change).
 - `disk_size` updates are constrained to grow-only (shrink rejected by provider validation).
+- Stabilized data source IDs: `phala_account` uses fixed `"current"`, `phala_workspace` uses immutable workspace ID. Prevents state churn on profile changes.
+- Delete polling now respects `wait_timeout_seconds` instead of hardcoded 120s.
+- Unified replica patch semantics: OS image and compose settings updates now use consistent 409-fallthrough across replicas.
+- Improved error messages for public key decoding and delete timeout failures.
+
+### Removed
+
+- **`phala_cvm` resource removed.** Use `phala_app` with `replicas = 1` instead. `phala_app` is now the sole lifecycle resource for managing CVMs on Phala Cloud.
+
+### Fixed
+
+- API key no longer leaked in error response headers.
+- `encrypted_env` is now validated as valid hex before sending to API.
+- Typed API client logs a warning on initialization failure instead of silently degrading.
+- Correct the encrypted environment payload to match the guest's expected format, and accept environment public keys with a `0x` prefix.
+- Preserve replica-derived state when the replica list is temporarily unavailable, and report a stopped CVM as a readiness failure instead of waiting until timeout.
+- Preserve the existing compose content and environment-key allowlist when updating visibility settings, and read visibility settings from the CVM's compose.
+- Retry transient errors while verifying deletion instead of treating a failed replica-list request as confirmation that deletion succeeded.
 
 ## [0.1.0] - 2026-03-07
 
