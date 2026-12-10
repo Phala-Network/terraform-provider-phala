@@ -67,6 +67,27 @@ assert_notes v0.3.2 '- Windows line endings.'
 printf '## [0.3.2]\n- Final line without newline.' > "$TMP_DIR/CHANGELOG.md"
 assert_notes v0.3.2 '- Final line without newline.'
 
+# Both fence styles allow up to three leading spaces on opening and closing lines.
+for indent in '' ' ' '  ' '   '; do
+  for fence in '```' '~~~'; do
+    printf '%s\n' \
+      '## [0.3.2]' \
+      '- Keep the indented example.' \
+      "${indent}${fence}markdown" \
+      '## Not a release heading.' \
+      "${indent}${fence}" \
+      '## [0.3.1]' \
+      '- Older changes.' > "$TMP_DIR/CHANGELOG.md"
+    expected=$(printf '%s\n' \
+      '- Keep the indented example.' \
+      "${indent}${fence}markdown" \
+      '## Not a release heading.' \
+      "${indent}${fence}")
+    assert_notes v0.3.2 "$expected"
+    assert_notes v0.3.1 '- Older changes.'
+  done
+done
+
 printf '%s\n' \
   '## [0.3.2]' \
   '- Keep the whole example.' \

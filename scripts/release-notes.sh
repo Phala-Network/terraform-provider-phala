@@ -20,7 +20,10 @@ awk -v version="$VERSION" '
   {
     sub(/\r$/, "")
     trimmed = $0
-    sub(/^ ? ? ?/, "", trimmed)
+    # Older mawk versions do not greedily match repeated optional spaces.
+    for (indent = 0; indent < 3 && substr(trimmed, 1, 1) == " "; indent++) {
+      trimmed = substr(trimmed, 2)
+    }
     if (match(trimmed, /^```+/) || match(trimmed, /^~~~+/)) {
       marker = substr(trimmed, 1, 1)
       suffix = substr(trimmed, RLENGTH + 1)
