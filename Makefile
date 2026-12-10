@@ -25,7 +25,7 @@ SIZE ?= tdx.small
 REGION ?=
 IMAGE ?=
 
-.PHONY: fmt fmt-check test vet ci generate docs build build-release package-release devrc smoke-init smoke-plan smoke-apply smoke-destroy release-dry-run
+.PHONY: fmt fmt-check test test-release-notes vet ci generate docs build build-release package-release devrc smoke-init smoke-plan smoke-apply smoke-destroy release-dry-run
 
 build:
 	@mkdir -p "$(DEV_PLUGIN_DIR)"
@@ -51,10 +51,13 @@ fmt-check:
 test:
 	$(GO) test ./...
 
+test-release-notes:
+	bash scripts/release-notes-test.sh
+
 vet:
 	$(GO) vet ./...
 
-ci: fmt-check vet test build-release
+ci: test-release-notes fmt-check vet test build-release
 
 generate: docs
 

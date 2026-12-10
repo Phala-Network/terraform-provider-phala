@@ -61,5 +61,5 @@ release:
     - glob: "terraform-registry-manifest.json"
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
 
-changelog:
-  disable: true
+# The release workflow supplies the version section from CHANGELOG.md via
+# --release-notes. Do not disable changelog: that also discards the notes file.

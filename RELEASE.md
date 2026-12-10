@@ -20,7 +20,14 @@ Before cutting a release:
 3. Feature maturity updates are reflected in:
    - `FEATURE_MATURITY.md`
    - `README.md`
-4. `CHANGELOG.md` has release notes for the target version.
+4. `CHANGELOG.md` has exactly one non-empty section for the target version, headed `## [VERSION] - YYYY-MM-DD`. Include user-visible changes and migration steps for breaking changes. Preview the GitHub release body before pushing the tag:
+
+   ```bash
+   bash scripts/release-notes.sh v0.3.2
+   make test-release-notes
+   ```
+
+   Replace `v0.3.2` with the tag you intend to publish. The extractor accepts tags with or without the `v` prefix, including prerelease versions.
 
 ## Build Release Artifacts Locally
 
@@ -42,9 +49,10 @@ This repository publishes from semver git tags like `v0.2.0` or `v0.2.0-beta.1`.
 The release workflow:
 
 1. Triggers on a pushed `v*` tag.
-2. Imports the configured GPG signing key.
-3. Uses GoReleaser to build cross-platform archives.
-4. Publishes a GitHub release with provider zips, manifest, signed checksums, and release notes.
+2. Extracts only the target version section from the tagged `CHANGELOG.md`. Missing, duplicate, or empty sections fail the workflow before SDK checkout, builds, or GPG key import. `[Unreleased]` is never used as a fallback.
+3. Imports the configured GPG signing key.
+4. Uses GoReleaser to build cross-platform archives and passes the extracted Markdown with `--release-notes`. Do not set `changelog.disable: true`: GoReleaser ignores the supplied notes file when changelog is disabled.
+5. Publishes a GitHub release with provider zips, manifest, signed checksums, and the reviewed release notes.
 
 Required repository secrets:
 
@@ -58,7 +66,20 @@ Required Terraform Registry setup outside GitHub:
 
 ## Post-release Validation
 
-1. Download one release asset and verify checksum.
-2. Verify local install with Terraform dev override.
-3. Run a no-op `terraform plan` against an existing stack.
-4. Run one update path (`size`, `docker_compose`, or power state) and confirm state convergence.
+1. Check that the GitHub release body matches the target version section in `CHANGELOG.md`.
+2. Download one release asset and verify checksum.
+3. Verify local install with Terraform dev override.
+4. Run a no-op `terraform plan` against an existing stack.
+5. Run one update path (`size`, `docker_compose`, or power state) and confirm state convergence.
+
+## Repair Historical Release Notes
+
+Review the changelog section against the release tag and the preceding tag before updating a historical release. If the tagged changelog is incomplete or incorrect, correct the matching section in the current `CHANGELOG.md` first. Then update only the release body:
+
+```bash
+bash scripts/release-notes.sh v0.3.2 > /tmp/phala-release-notes.md
+gh release edit v0.3.2 --repo Phala-Network/terraform-provider-phala \
+  --notes-file /tmp/phala-release-notes.md
+```
+
+Do not recreate releases or change tags, assets, signatures, prerelease flags, or the latest-release designation when repairing notes.
