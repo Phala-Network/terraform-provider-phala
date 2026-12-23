@@ -163,6 +163,7 @@ func (p *phalaProvider) Configure(ctx context.Context, req provider.ConfigureReq
 func (p *phalaProvider) DataSources(_ context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		NewAccountDataSource,
+		NewBillingBalanceDataSource,
 		NewWorkspaceDataSource,
 		NewSizesDataSource,
 		NewRegionsDataSource,
