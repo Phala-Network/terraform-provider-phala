@@ -9,6 +9,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
+var _ datasource.DataSource = &billingBalanceDataSource{}
+var _ datasource.DataSourceWithConfigure = &billingBalanceDataSource{}
+
 type billingBalanceDataSource struct {
 	client *phala.Client
 }
